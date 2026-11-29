@@ -222,7 +222,8 @@ METHOD_ARGS <- list(
   # study's sweep showed AP saturating by ~40 (0.7941 best at [40,60) vs 0.8109
   # at the [240,300) ceiling, and only +0.012 on the median), so 51 is on the
   # flat part of that curve. Both methods use the same value.
-  # BEATRICE takes the SAME n_caus, sigma_sq, sparse_concrete and max_iter as FB.
+  # BEATRICE takes the SAME n_caus, sigma_sq, sparse_concrete, max_iter, gamma
+  # and gamma_key as FB.
   # The two share a likelihood, a variational family and the meaning of these
   # parameters, and differ only in the prior: BEATRICE fixes p0 = 1/p uniform,
   # FB learns p0 = G(v; psi) from annotations. Holding everything else equal
@@ -232,17 +233,31 @@ METHOD_ARGS <- list(
   # objective, so they may be suboptimal for BEATRICE and could understate it.
   # The alternative - BEATRICE at its published defaults - confounds the prior
   # with the tuning, which is the worse of the two problems for an ablation.
+  # Hyperparameters below are candidate s400 of the post-z-fix search, selected
+  # 2026-11-29 by scripts/tuning/select_fb_config.py: it maximises the worst
+  # SPARSE cell's AP (0.671 against the previous config's 0.628) subject to a
+  # feasible sparse mass and no sparse_inf regression. It improves the previous
+  # config on sparse AP (0.792 -> 0.795), sparse FDR@.95 (0.023 -> 0.014),
+  # sparse_inf AP (0.418 -> 0.439) and sparse_inf worst-cell FDR (0.860 ->
+  # 0.822) as well. gamma and gamma_key are TUNED values: before this they were
+  # absent here and every run silently used the python defaults 0.1 / 0.2.
   beatrice            = list(beatrice_dir = FB_DIR,
-                             python = PY_VENV, max_iter = 2000, n_caus = 10,
-                             sigma_sq = 0.0899, gamma_coverage = 0.95,
-                             sparse_concrete = 51),
+                             python = PY_VENV, max_iter = 2000, n_caus = 9,
+                             sigma_sq = 0.07612524744363866,
+                             gamma_coverage = 0.95,
+                             sparse_concrete = 20,
+                             gamma = 0.06249756436559903,
+                             gamma_key = 0.09185713974666732),
   functional_beatrice = list(beatrice_dir = FB_DIR,
-                             python = PY_VENV, max_iter = 2000, n_caus = 10,
-                             sigma_sq = 0.0899, gamma_coverage = 0.95,
-                             sparse_concrete = 51,
-                             prior_regularisation = 0.1255,
-                             lambda_l1 = 0.1223,
-                             hierarchy_M = 10.15),
+                             python = PY_VENV, max_iter = 2000, n_caus = 9,
+                             sigma_sq = 0.07612524744363866,
+                             gamma_coverage = 0.95,
+                             sparse_concrete = 20,
+                             prior_regularisation = 0.8038180994579655,
+                             lambda_l1 = 0.28362249427122,
+                             hierarchy_M = 31.7543967020142,
+                             gamma = 0.06249756436559903,
+                             gamma_key = 0.09185713974666732),
   sparsepro           = list(sparsepro_dir = file.path(TOOLS_ROOT, "SparsePro"),
                              python = PY_VENV, cthres = 0.95),
   funmap              = list(python = PY_VENV, max_iter = 100, tol = 5e-5)
@@ -279,15 +294,22 @@ METHOD_ARGS <- list(
 # and a flat logit gives p0_j = M/m, which at M = 1 is published BEATRICE
 # exactly. See docs/autoresearch/hyperparameter-tuning.md.
 #
-# PROVISIONAL VALUE. 3 is the best single setting measured locally on real
-# 1000G LD over the 9-scenario sparse grid (2 regions of 500/1000, n = 5000,
-# one seed): mean AP 0.773 -> 0.817, min-cell AP 0.699 -> 0.736, ece_hi at
-# S=3/phi=0.2 0.140 -> 0.029, and stratum mean mass 2.245 -> 1.953. It is not
-# uniformly better - it loses at S=10/phi=0.2 by 0.059 - and 10 was no better
-# than 3 anywhere. Studies fb_retune_sparse_v5 and fb_retune_sinf_v5 are
-# searching prior_mass in [1, 10] on the full grid; replace this with their
-# answer when they land.
-.FBj <- modifyList(.FBv, list(prior_mass = 3))
+# TUNED VALUE, 2026-11-29. The provisional 3 came from a 2-region local sparse
+# grid run BEFORE the RSS z-scale fix (joint_trainer.rss_rescale_z); that fix
+# changed the likelihood, so its justification no longer holds. 1.90995 is
+# candidate s400 of the post-fix search on the full 27-cell grid.
+#
+# prior_mass turns out to be nearly INERT post-fix, which is worth knowing
+# before anyone tunes it again. A line search over four front points (jobs
+# 3035907-3035912) moved M by 36-55% and moved posterior mass by at most 7%:
+# the elasticity d log(mass) / d log(M) is 0.02-0.16, and worst-cell sparse AP
+# moved by at most 0.027 across M in [0.7, 2.7]. Under sparse_inf the mass is
+# likelihood-driven - the polygenic background supplies real signal that no
+# prior budget argues away - so sum_j PIP_j = E[|gamma| | z] governed by
+# sum_j p0_j = M describes the PRIOR only. The anchor still matters because it
+# makes the scale identified at all (unanchored, posterior mass ran 2.06-35.26
+# on the v4 grid); it is simply not a usable lever on calibration.
+.FBj <- modifyList(.FBv, list(prior_mass = 1.9099459067836553))
 # Applied to EVERY joint arm, not just fb_xregion. fb_pooled's LinearPrior has
 # the same unanchored sigmoid scale, and the lambda_l1 sweep arms are
 # fb_xregion variants - anchoring only some of them would confound the
@@ -296,9 +318,12 @@ METHOD_ARGS$fb_pooled         <- .FBj
 METHOD_ARGS$fb_xregion        <- .FBj
 # The lambda_l1 sweep's arms. Every LassoNet head is single-logit now (the
 # two-logit head was removed), so these differ from fb_xregion only in
-# lambda_l1: fb_xregion_id carries the production value 0.1223 from .FBv and is
-# identical to fb_xregion; the others bracket it.
-METHOD_ARGS$fb_xregion_id     <- .FBj                                   # 0.1223
+# lambda_l1: fb_xregion_id carries the production value from .FBv and is
+# identical to fb_xregion; the others bracket it. NB the production value moved
+# from 0.1223 to 0.28363 at the 2026-11-29 retune, so the sweep's own earlier
+# finding (best AP at 0.12-0.25) was measured around the OLD production point
+# and under the pre-z-fix likelihood; re-read it before quoting.
+METHOD_ARGS$fb_xregion_id     <- .FBj                                 # 0.28363
 METHOD_ARGS$fb_xregion_id_l03 <- modifyList(.FBj, list(lambda_l1 = 0.03))
 METHOD_ARGS$fb_xregion_id_l06 <- modifyList(.FBj, list(lambda_l1 = 0.06))
 METHOD_ARGS$fb_xregion_id_l25 <- modifyList(.FBj, list(lambda_l1 = 0.25))
