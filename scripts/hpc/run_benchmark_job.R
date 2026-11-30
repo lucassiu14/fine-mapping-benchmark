@@ -332,10 +332,23 @@ METHOD_ARGS$fb_xregion_id_l100 <- modifyList(.FBj, list(lambda_l1 = 1.0))
 METHOD_ARGS$fb_xregion_id_l200 <- modifyList(.FBj, list(lambda_l1 = 2.0))
 # The anchor lives in joint_trainer.py, so it covers every path that is now
 # deployed. The single-region trainer_annot.py has the identical defect and is
-# still unanchored, but with functional_beatrice retired as an arm the only way
-# to reach it is the joint arms' fallback: harmless on the `none` arm, where
-# there are no annotations and the prior is BEATRICE's uniform p0 = 1/m, and
-# otherwise only on a joint-fit error. Such records are tagged
+# still unanchored - and it also lacks the RSS z rescaling, which exists only
+# in joint_trainer.py.
+#
+# CORRECTION (2026-11-30). This note used to say the per-region fallback was
+# "harmless on the `none` arm, where there are no annotations and the prior is
+# BEATRICE's uniform p0 = 1/m". That was wrong twice over. It was not harmless:
+# the fallback ran a likelihood WITHOUT the z fix, so the unannotated cell was
+# reported on different model assumptions from every other FB cell. And from
+# eec822a (2026-11-14) it did not run at all - run_functional_beatrice()'s
+# signature ends at hierarchy_M with no `...`, so prior_mass reached it as an
+# unused argument and every `none`-arm fit returned all-NA pip. A canary caught
+# it at 500/500 before any production array; no collected result is affected,
+# since iteration 009 predates eec822a.
+#
+# The `none` arm now runs the JOINT path on an intercept-only annotation matrix
+# (R/wrapper_fb_joint.R), so every FB cell shares one code path and one
+# likelihood. The fallback is therefore reached only on a joint-fit error. Such records are tagged
 # joint_fallback = TRUE, so check that tag is absent before quoting an FB
 # number; if the error path ever fires at a non-trivial rate, anchor
 # trainer_annot.py rather than treating the fallback as comparable.

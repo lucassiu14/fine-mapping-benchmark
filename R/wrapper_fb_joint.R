@@ -199,10 +199,44 @@
   specs <- vector("list", n_regions)
   keys  <- character(n_regions)
   m_ann <- NULL
+
+  # THE `none` ARM runs here too, on an intercept-only annotation matrix
+  # (user's decision, 2026-11-30). It previously returned
+  # .fb_joint_annotated = FALSE and every fit took the per-region fallback,
+  # which carries NEITHER the RSS z rescaling - that lives only in
+  # joint_trainer.py, trainer_annot.py has no occurrence of it - NOR the
+  # prior_mass anchor. So the unannotated cell was reported under a different,
+  # UNCORRECTED likelihood from every other FB cell; and once prior_mass
+  # entered METHOD_ARGS (eec822a, 2026-11-14) it errored outright on the
+  # unused argument and returned all-NA pip for every fit. Keeping the whole
+  # FB family on one code path fixes both at once.
+  #
+  # A constant feature is the principled stand-in, not a hack. The head's skip
+  # is nn.Linear(m, 1, bias = FALSE) and the hidden path carries a bias
+  # (trainer_annot.py:243-248), so a constant input gives EVERY variant the
+  # same learnable logit, and the anchored prior is p0_j = M * softmax(0)_j =
+  # M/p - published BEATRICE's uniform p0 = 1/m, scaled by the anchor. If the
+  # L1 penalty drives theta to zero, the hierarchy constraint zeroes the
+  # hidden path too and the logit is identically 0. Uniform either way, so the
+  # result does not depend on whether the penalty bites.
+  #
+  # Only the all-or-nothing case is converted. A grid where SOME regions carry
+  # annotations and others do not is not the `none` arm, it is a malformed
+  # scenario, and it keeps the old fallback so the anomaly stays visible.
+  .has_annot <- function(i) {
+    A <- genotypes[[i]]$annotations_matrix
+    if (is.null(A)) A <- regions[[i]]$annotations_matrix
+    is.matrix(A)
+  }
+  intercept_only <- n_regions > 0L &&
+    !any(vapply(seq_len(n_regions), .has_annot, logical(1)))
+
   for (i in seq_len(n_regions)) {
     A <- genotypes[[i]]$annotations_matrix
     if (is.null(A)) A <- regions[[i]]$annotations_matrix
     z <- regions[[i]]$z
+    if (intercept_only && !is.null(z))
+      A <- matrix(1, nrow = length(z), ncol = 1L)
     if (is.null(A) || !is.matrix(A) || is.null(z) || nrow(A) != length(z)) {
       return(list(.fb_joint_annotated = FALSE, .fb_joint_head = prior_head))
     }
