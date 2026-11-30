@@ -38,16 +38,28 @@ for (jd in dirs) {
   annotated <- !grepl("anNone", lab, fixed = TRUE)
   tally <- list()
   nfail <- list()
+  errs  <- list()
+  prior <- list()        # did the ORIGINAL (pre-re-run) results also fail?
   for (sd in supp) {
     r <- tryCatch(readRDS(file.path(sd, "results_supp.rds")),
                   error = function(e) NULL)
     if (is.null(r)) { cat("  UNREADABLE:", sd, "\n"); bad <- bad + 1L; next }
+    # The original results.rds sits beside it and was written by the earlier
+    # full run. Comparing the two is what separates "this re-run broke it"
+    # from "it was already broken", which no amount of reading the new file
+    # alone can settle.
+    o <- if (file.exists(file.path(sd, "results.rds")))
+      tryCatch(readRDS(file.path(sd, "results.rds")), error = function(e) NULL)
     for (m in names(r)) {
       v <- r[[m]]
       if (!is.list(v) || is.null(v$results)) next
       nfail[[m]] <- (nfail[[m]] %||% 0L) + as.integer(v$n_failed %||% 0L)
+      if (!is.null(o) && !is.null(o[[m]]$n_failed))
+        prior[[m]] <- (prior[[m]] %||% 0L) + as.integer(o[[m]]$n_failed)
       for (fit in v$results) {
         if (!is.list(fit)) next
+        if (!is.null(fit$error) && length(errs[[m]] %||% character()) < 2L)
+          errs[[m]] <- unique(c(errs[[m]], substr(fit$error, 1, 300)))
         # Only the cross-region arms have a joint/fallback distinction;
         # beatrice is single-locus by construction, so labelling its fits
         # "joint" would read as a claim about it that is not being made.
@@ -63,7 +75,15 @@ for (jd in dirs) {
   for (k in sort(names(tally)))
     cat(sprintf("  %-28s %6d fits\n", k, tally[[k]]))
   for (m in sort(names(nfail))) if (nfail[[m]] > 0L) {
-    cat(sprintf("  !! %s reported %d FAILED fit(s)\n", m, nfail[[m]]))
+    cat(sprintf("  !! %s reported %d FAILED fit(s) (all-NA pip)\n", m, nfail[[m]]))
+    if (!is.null(prior[[m]]))
+      cat(sprintf("     the ORIGINAL results.rds for the same scenarios had %d - %s\n",
+                  prior[[m]],
+                  if (prior[[m]] > 0L) "PRE-EXISTING, not caused by this re-run"
+                  else "INTRODUCED BY THIS RE-RUN"))
+    else
+      cat("     no original results.rds beside it, so age is undetermined\n")
+    for (e in errs[[m]] %||% character()) cat(sprintf("     error: %s\n", e))
     bad <- bad + 1L
   }
   if (annotated) {
