@@ -44,6 +44,28 @@ if (length(eval_paths) == 0L) {
   eval_paths <- Sys.glob(file.path(OUTPUT_ROOT, "job_*", "evaluation.rds"))
 }
 if (length(eval_paths) == 0L) {
+  # A SUPPLEMENTAL-ONLY TREE IS NOT A FAILED RUN, AND IS NOT THIS SCRIPT'S JOB.
+  # An FMB_METHODS re-run launched into a fresh output root writes only
+  # evaluation_supp.rds, with no original beside it. This script treats _supp
+  # strictly as an overlay on a full run, so there is nothing here for it to
+  # overlay onto - and its metric set is NOT the one the LSR reports. The
+  # paper's tables come from the iter004 analysis pipeline, which recomputes
+  # per-region AP from the stored PIPs and keeps the replicate dimension;
+  # collecting such a tree with this script instead yields a different,
+  # silently incompatible schema (see scripts/analysis/iter004_collect.R).
+  n_supp <- length(Sys.glob(file.path(OUTPUT_ROOT, "job_*", "scenario_*",
+                                      "evaluation_supp.rds")))
+  if (n_supp > 0L) {
+    stop("No evaluation.rds under ", OUTPUT_ROOT, ", but ", n_supp,
+         " evaluation_supp.rds found: this is a SUPPLEMENTAL-ONLY tree.\n",
+         "  This script overlays _supp onto a full run and cannot collect one ",
+         "on its own, and its\n  metrics are not the ones the LSR reports. Use ",
+         "the iter004 analysis pipeline instead:\n\n",
+         "    SOURCE=supp SKIP_COUNT=1 BENCH_ROOT=", OUTPUT_ROOT,
+         " OUT_DIR=$PWD/results/<name> \\\n",
+         "      bash scripts/analysis/submit_iter004_analysis.sh\n",
+         call. = FALSE)
+  }
   stop("No evaluation.rds found under ", OUTPUT_ROOT,
        " (looked in job_*/scenario_*/ and job_*/). Has the array run?")
 }
