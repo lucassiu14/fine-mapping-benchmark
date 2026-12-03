@@ -42,7 +42,14 @@
 # -----------------------------------------------------------------------------
 # Configuration - edit to match your environment
 # -----------------------------------------------------------------------------
-PARAMS_CSV  <- "scripts/hpc/params_grid.csv"
+# THE GRID IS READ ON THE COMPUTE NODE, NOT AT SUBMIT TIME (see line ~411), so
+# a hard-coded path makes two concurrent iterations collide: regenerating
+# scripts/hpc/params_grid.csv for a second run silently changes the design that
+# the FIRST run's still-pending tasks will read, and they simulate the wrong
+# rows rather than failing. FMB_PARAMS_CSV lets each submission pin its own
+# grid file; submit_benchmark_pbs.sh exports it.
+PARAMS_CSV  <- Sys.getenv("FMB_PARAMS_CSV", "scripts/hpc/params_grid.csv")
+if (!nzchar(PARAMS_CSV)) PARAMS_CSV <- "scripts/hpc/params_grid.csv"
 # OUTPUT_ROOT holds per-task sim/results/evaluation RDS files (~100 MB+
 # each). It MUST live on a filesystem with room - on a 1 TB home quota the
 # full array overflows and saveRDS() fails with "error writing to

@@ -7,7 +7,10 @@ set -euo pipefail
 
 PROJECT_ROOT="$(pwd)"
 RSCRIPT="${RSCRIPT:-Rscript}"
-PARAMS_CSV="${PROJECT_ROOT}/scripts/hpc/params_grid.csv"
+# Pin the grid per submission. The worker reads this file ON THE NODE, so with a
+# single hard-coded path a second iteration's regenerated grid silently retargets
+# the first iteration's pending tasks. Exported into the job below.
+PARAMS_CSV="${FMB_PARAMS_CSV:-${PROJECT_ROOT}/scripts/hpc/params_grid.csv}"
 
 # Output + logs go on scratch, NOT home. Each task writes ~100 MB+ of RDS
 # files; a full array overflows a 1 TB home quota and saveRDS() dies with
@@ -235,6 +238,9 @@ export FMB_OUTPUT_ROOT="${OUTPUT_ROOT}"
 # Supplemental re-run selector, forwarded the same way (a login-side export
 # does NOT reach the node). Empty string = normal full-method run.
 export FMB_METHODS="${FMB_METHODS:-}"
+# The grid this submission was sized against, pinned so the node cannot read a
+# different design than the array was built for.
+export FMB_PARAMS_CSV="${PARAMS_CSV}"
 # Scenario chunk size. MUST match the value the submit script used to size the
 # array, or the worker's (row, scenario-block) decode won't line up. Expanded
 # here at submit time to the literal integer.
