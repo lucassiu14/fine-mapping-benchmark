@@ -53,7 +53,13 @@ stopifnot(!anyNA(L3$rho))
 # fb_xregion was 0.748 from Iteration 004. That run carried the reformat_memo
 # saturation bug (mean- not max-offset, which clipped 27-53% of the memo); it was
 # fixed and re-run over this exact grid as Iteration 009, moving this cell to 0.744.
-quoted <- c(polyfun_ldsc = 0.737, susie = 0.723, fb_xregion = 0.744)
+# ITERATION 010. fb_xregion moved 0.744 -> 0.837 in this cell. Iteration 009
+# fixed the reformat_memo saturation but still carried the RSS z-scale bug - a
+# per-variant `se` that breaks z ~ N(Rb, R) at high pve - which was fixed and
+# re-run over this exact grid as Iteration 010 (array 59120). polyfun_ldsc and
+# susie are unmoved, which is the pairing check: the two runs share simulations.
+# ANY PAPER TEXT QUOTING 0.744 FOR THIS CELL IS NOW STALE.
+quoted <- c(polyfun_ldsc = 0.737, susie = 0.723, fb_xregion = 0.837)
 got <- vapply(names(quoted), function(m) mean(L3$ap[L3$method == m & L3$model == "sparse" &
                                                      L3$annotation_type == "binary"]), 0)
 cat("Section 6.3 check (sparse, binary):\n")
