@@ -51,6 +51,47 @@ for (d in c(FIG, OUT)) dir.create(d, recursive = TRUE, showWarnings = FALSE)
 options(width = 220, stringsAsFactors = FALSE)
 source("scripts/analysis/lsr_palette.R")            # GREY, REF
 
+# --- which sweep is this? ---------------------------------------------------
+# `fb_xregion_id` is the PRODUCTION arm in both sweeps, but production lambda_l1
+# moved 0.1223 -> 0.28363 at the 2026-11-29 retune, so THE SAME METHOD NAME
+# CARRIES A DIFFERENT LAMBDA IN EACH. A fixed table would print the wrong number
+# on a paper figure, so the vintage is read off the data instead of assumed:
+# the post-fix re-run carries an explicit fb_xregion_id_l1223 arm, added so the
+# published seven lambda values stay covered once fb_xregion_id moved off
+# 0.1223; the published sweep has no such arm.
+#
+# `fb_xregion` differs between them too. In the published sweep it is the
+# REMOVED two-logit head at 0.1223, which is what rename_sweep() relabels to
+# fb_xregion_rerun. In the re-run every head is single-logit, so it is just a
+# duplicate of fb_xregion_id and is dropped rather than renamed.
+POSTFIX <- "fb_xregion_id_l1223" %in%
+  unique(readRDS(file.path(SWEEP, "combined_scenario_metrics.rds"))$method)
+cat(sprintf("sweep vintage: %s  (fb_xregion_id = lambda %s)\n",
+            if (POSTFIX) "Iteration 010, post RSS z-fix" else "published, PRE z-fix",
+            if (POSTFIX) "0.28363" else "0.1223"))
+
+if (POSTFIX) {
+ARMS <- data.frame(
+  method = c("fb_xregion_id_l03", "fb_xregion_id_l06", "fb_xregion_id_l1223",
+             "fb_xregion_id_l25", "fb_xregion_id", "fb_xregion_id_l50",
+             "fb_xregion_id_l100", "fb_xregion_id_l200"),
+  lambda = c(0.03, 0.06, 0.1223, 0.25, 0.28363, 0.5, 1.0, 2.0),
+  head   = rep("identifiable", 8))
+# Five shown, as before. Both production points are displayed - the published
+# one (0.1223) so the supplement's earlier reading stays checkable, and the
+# current one (0.2836) because it is what the main results use. 0.25 is left
+# out of the shown set only because it sits almost on top of 0.2836.
+SHOW <- c("fb_xregion_id_l03", "fb_xregion_id_l06", "fb_xregion_id_l1223",
+          "fb_xregion_id", "fb_xregion_id_l200")
+LAB  <- c(fb_xregion_id_l03 = "λ = 0.03", fb_xregion_id_l06 = "λ = 0.06",
+          fb_xregion_id_l1223 = "λ = 0.1223, published production",
+          fb_xregion_id = "λ = 0.2836, production", fb_xregion_id_l200 = "λ = 2")
+COL  <- c(fb_xregion_id_l03 = "#56B4E9", fb_xregion_id_l06 = "#D55E00",
+          fb_xregion_id_l1223 = "#009E73", fb_xregion_id = "#0072B2",
+          fb_xregion_id_l200 = "#CC79A7")
+SHP  <- c(fb_xregion_id_l03 = 17, fb_xregion_id_l06 = 16, fb_xregion_id_l1223 = 15,
+          fb_xregion_id = 18, fb_xregion_id_l200 = 4)
+} else {
 ARMS <- data.frame(
   method = c("fb_xregion_id_l03", "fb_xregion_id_l06", "fb_xregion_id", "fb_xregion_rerun",
              "fb_xregion_id_l25", "fb_xregion_id_l50", "fb_xregion_id_l100", "fb_xregion_id_l200"),
@@ -64,6 +105,7 @@ COL  <- c(fb_xregion_id_l03 = "#56B4E9", fb_xregion_id = "#009E73", fb_xregion_r
           fb_xregion_id_l25 = "#0072B2", fb_xregion_id_l200 = "#CC79A7")
 SHP  <- c(fb_xregion_id_l03 = 17, fb_xregion_id = 15, fb_xregion_rerun = 16,
           fb_xregion_id_l25 = 18, fb_xregion_id_l200 = 4)
+}
 REFS <- c("polyfun_ldsc", "beatrice")
 MODEL_LAB <- c(sparse = "Sparse", sparse_inf = "Sparse + infinitesimal")
 ARM_LAB   <- c(binary = "Binary annotations", continuous = "Continuous annotations")
@@ -72,7 +114,10 @@ strata <- function(d) {
   d$arm   <- factor(ARM_LAB[as.character(d$annotation_type)], ARM_LAB)
   d
 }
-rename_sweep <- function(m) replace(m, m == "fb_xregion", "fb_xregion_rerun")
+# Identity on the post-fix sweep: there `fb_xregion` duplicates fb_xregion_id
+# rather than naming the removed two-logit head, so it is filtered out by ARMS.
+rename_sweep <- if (POSTFIX) function(m) m else
+  function(m) replace(m, m == "fb_xregion", "fb_xregion_rerun")
 EDGES  <- c(0, 0.01, 0.05, 0.1, 0.2, 0.5, 0.8, 0.9, 0.95, 0.99, 1 + 1e-9)
 NB     <- length(EDGES) - 1L
 THRESH <- EDGES[3:NB]

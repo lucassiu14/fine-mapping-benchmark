@@ -15,6 +15,11 @@
 # level x annotation type, so L1 is bound and analysed locally with n_ref kept.
 #
 #   SKIP_COUNT=1 bash scripts/analysis/submit_iter007_collect.sh
+#
+# After an FB-only re-run (FMB_METHODS=fb_xregion), which writes
+# results_supp.rds and no results.rds, pass SOURCE=supp and a separate OUT_DIR:
+#   SOURCE=supp BENCH_ROOT=... OUT_DIR=$PWD/results/iter007_fb_zfix \
+#     bash scripts/analysis/submit_iter007_collect.sh
 # =============================================================================
 set -euo pipefail
 
@@ -30,6 +35,20 @@ RSCRIPT="${RSCRIPT:-Rscript}"
 QUEUE="${QUEUE:-v1_small72a}"
 SELECT="${SELECT:-1:ncpus=1:mem=16gb}"
 WALLTIME="${WALLTIME:-06:00:00}"
+# results | supp | overlay, forwarded to iter004_collect.R. This was hard-coded
+# to `results`, which is silently wrong after an FMB_METHODS re-run: such a run
+# writes results_supp.rds only, iter004_collect.R finds no results.rds, collects
+# nothing, and EXITS 0 - so Stage A "succeeds" and leaves an empty L1 dir.
+SOURCE="${SOURCE:-results}"
+if [[ "$SOURCE" != "results" && "$SOURCE" != "supp" && "$SOURCE" != "overlay" ]]; then
+  echo "ERROR: SOURCE must be results, supp or overlay, not '$SOURCE'" >&2; exit 1
+fi
+# A non-default source must not land on the standard Iteration 007 tables.
+if [[ "$SOURCE" != "results" && "${OUT_DIR:-${PROJECT_ROOT}/results/iter007}" == "${PROJECT_ROOT}/results/iter007" ]]; then
+  echo "ERROR: SOURCE=$SOURCE would write into ${PROJECT_ROOT}/results/iter007." >&2
+  echo "       Set a separate OUT_DIR, e.g. OUT_DIR=\$PWD/results/iter007_fb_zfix" >&2
+  exit 1
+fi
 EXP_ROWS=10; EXP_SCEN=600       # generate_params_grid_iter007.R: 10 rows x 60 scenarios
 
 [[ -d "$BENCH_ROOT" ]] || { echo "ERROR: benchmark output not found at $BENCH_ROOT" >&2; exit 1; }
@@ -77,7 +96,7 @@ set -euo pipefail
 cd "${PROJECT_ROOT}"
 module load ${R_MODULE}
 echo "[collect \${PBS_ARRAY_INDEX} on \$(hostname)] start \$(date)"
-Rscript scripts/analysis/iter004_collect.R "\${PBS_ARRAY_INDEX}" "${BENCH_ROOT}" "${L1_DIR}" results
+Rscript scripts/analysis/iter004_collect.R "\${PBS_ARRAY_INDEX}" "${BENCH_ROOT}" "${L1_DIR}" "${SOURCE}"
 echo "[collect \${PBS_ARRAY_INDEX}] done \$(date)"
 EOF
 A_ID="$(qsub "$A_SCRIPT")"

@@ -326,6 +326,12 @@ METHOD_ARGS$fb_xregion        <- .FBj
 METHOD_ARGS$fb_xregion_id     <- .FBj                                 # 0.28363
 METHOD_ARGS$fb_xregion_id_l03 <- modifyList(.FBj, list(lambda_l1 = 0.03))
 METHOD_ARGS$fb_xregion_id_l06 <- modifyList(.FBj, list(lambda_l1 = 0.06))
+# 0.1223 was the production value the PUBLISHED sweep was centred on. Once
+# fb_xregion_id moved to 0.28363 that point stopped being represented at all, so
+# a re-run would have silently dropped the arm the supplement's figures are read
+# against. Carried as an explicit arm so the post-fix sweep spans the published
+# seven values AND the new production point (user's choice, 2026-12-03).
+METHOD_ARGS$fb_xregion_id_l1223 <- modifyList(.FBj, list(lambda_l1 = 0.1223))
 METHOD_ARGS$fb_xregion_id_l25 <- modifyList(.FBj, list(lambda_l1 = 0.25))
 METHOD_ARGS$fb_xregion_id_l50  <- modifyList(.FBj, list(lambda_l1 = 0.5))
 METHOD_ARGS$fb_xregion_id_l100 <- modifyList(.FBj, list(lambda_l1 = 1.0))
