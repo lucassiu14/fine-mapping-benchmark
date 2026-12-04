@@ -161,7 +161,32 @@ require_fb_fixes() {
     echo "FATAL: ${FB_DIR} is missing .npy LD support; the manifest points at .npy files." >&2
     exit 1
   }
-  echo "[guard] fb checkout has: memo fix, LD regularisation + adaptive eigenvalue floor, learned prior passed to the sweep, .npy LD support"
+  # The RSS z-scale fix. Without it, S = diag(se) is signal-dependent, z does
+  # not satisfy z | b ~ N(Rb, R), and the ABF is paid to add variants in LD
+  # with a strong causal. It is NUMERICALLY INERT at this application's
+  # N = 337,000 - the adjustment sqrt((n-1)/(z^2+n-2)) shrinks even |z| = 18 by
+  # 0.05% - so this guard is not here to change these results. It is here
+  # because its absence marks a checkout that predates the benchmark's current
+  # FB tree, and such a checkout is also missing prior_mass, which is NOT inert.
+  grep -q 'rss_rescale_z' "${FB_DIR}/scripts/joint_trainer.py" || {
+    echo "FATAL: ${FB_DIR} predates the RSS z-scale fix." >&2
+    echo "       Such a checkout also lacks the prior_mass anchor, so sum(p_0)" >&2
+    echo "       is unidentified and --prior_mass is silently ignored." >&2
+    echo "       Update to d03b764 or later." >&2
+    exit 1
+  }
+  # prior_mass must be a REAL flag, not silently swallowed. 03 passes it; on a
+  # checkout without it absl aborts on an unknown flag, but a future partial
+  # sync could reintroduce the name without the anchor, so check the flag and
+  # the trainer separately.
+  grep -q "prior_mass" "${FB_DIR}/beatrice_joint.py" \
+    && grep -q "prior_mass" "${FB_DIR}/scripts/joint_trainer.py" || {
+    echo "FATAL: ${FB_DIR} does not implement the prior_mass anchor." >&2
+    echo "       Without it sum(p_0) is whatever training drifts to and the" >&2
+    echo "       PIP scale is unidentified. Update to d03b764 or later." >&2
+    exit 1
+  }
+  echo "[guard] fb checkout has: memo fix, LD regularisation + adaptive eigenvalue floor, learned prior passed to the sweep, .npy LD support, RSS z-scale fix, prior_mass anchor"
 }
 
 rpy2_env() {

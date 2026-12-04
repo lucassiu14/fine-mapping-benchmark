@@ -102,10 +102,70 @@ export MKL_NUM_THREADS="${NCPUS:-4}"
 export OPENBLAS_NUM_THREADS="${NCPUS:-4}"
 log "threads  : OMP/MKL/OPENBLAS = ${NCPUS:-4} (matched to the allocation)"
 
+# THE DEPLOYED CONFIGURATION. These are candidate s400 of the post-z-fix
+# search, selected 2026-11-29 by scripts/tuning/select_fb_config.py and
+# deployed in the benchmark's run_benchmark_job.R. They are passed EXPLICITLY
+# because beatrice_joint.py's own CLI defaults were never moved off the
+# pre-retune values (sigma_sq 0.0899, lambda_l1 0.1223, hierarchy_M 10.15,
+# prior_regularisation 0.1255, sparse_concrete 51, n_caus 10, gamma 0.1/0.2,
+# prior_mass 0.0). Relying on the defaults would run the application on a
+# DIFFERENT configuration from the one the paper benchmarks and reports, which
+# is what every run before 2026-12-04 did.
+#
+# One configuration must serve every dataset: it was selected on its worst
+# simulated stratum precisely so that it can be applied where no truth is
+# known, which is the case here. Do not retune any of these against the
+# application's own output.
+#
+# prior_mass anchors sum(p_0), the prior expected number of causal variants in
+# a locus. At 0.0 the prior is UNANCHORED and its scale is unidentified; every
+# run before this one was unanchored.
+#
+# rss_z_rescale='null' is beatrice_joint.py's own default and susieR's
+# convention; it is passed explicitly only so the log records which z
+# convention produced the fit. At N=337,000 it is numerically inert anyway -
+# the adjustment is sqrt((n-1)/(z^2+n-2)), which shrinks even |z|=18 by 0.05%.
+
+# Record the configuration this run was invoked with, so the downstream QC
+# and figures read the cap that was ACTUALLY used instead of a hardcoded one.
+# Written BEFORE the fit: it describes the invocation, not the result. 06 and
+# 12 read n_caus/sparse_concrete from here; if it is absent they fall back to
+# the same defaults spelled out above and say so.
+cat > "$JO/fb_config.json" <<JSON
+{
+  "n_caus": ${FB_N_CAUS:-9},
+  "sigma_sq": ${FB_SIGMA_SQ:-0.07612524744363866},
+  "sparse_concrete": ${FB_SPARSE_CONCRETE:-20},
+  "gamma": ${FB_GAMMA:-0.06249756436559903},
+  "gamma_key": ${FB_GAMMA_KEY:-0.09185713974666732},
+  "prior_regularisation": ${FB_PRIOR_REG:-0.8038180994579655},
+  "lambda_l1": ${FB_LAMBDA_L1:-0.28362249427122},
+  "hierarchy_M": ${FB_HIERARCHY_M:-31.7543967020142},
+  "prior_mass": ${FB_PRIOR_MASS:-1.9099459067836553},
+  "rss_z_rescale": "${FB_RSS_Z:-null}",
+  "max_iter": 2000,
+  "prior_head": "lassonet",
+  "N": ${N_LIKELIHOOD:-337000},
+  "fb_commit": "$(cd "${FB_DIR:-/nonexistent}" && git rev-parse HEAD 2>/dev/null || echo unknown)",
+  "label": "s400 post-z-fix, selected 2026-11-29 by scripts/tuning/select_fb_config.py"
+}
+JSON
+log "config   : wrote $JO/fb_config.json (n_caus=${FB_N_CAUS:-9}, sparse_concrete=${FB_SPARSE_CONCRETE:-20}, prior_mass=${FB_PRIOR_MASS:-1.9099459067836553})"
+
 python "${FB_DIR}/beatrice_joint.py" \
   --manifest manifest.tsv \
   --N "${N_LIKELIHOOD:-337000}" \
-  --n_caus 10 --max_iter 2000 --prior_head lassonet \
+  --max_iter 2000 --prior_head lassonet \
+  --n_caus               "${FB_N_CAUS:-9}" \
+  --sigma_sq             "${FB_SIGMA_SQ:-0.07612524744363866}" \
+  --sparse_concrete      "${FB_SPARSE_CONCRETE:-20}" \
+  --gamma                "${FB_GAMMA:-0.06249756436559903}" \
+  --gamma_key            "${FB_GAMMA_KEY:-0.09185713974666732}" \
+  --prior_regularisation "${FB_PRIOR_REG:-0.8038180994579655}" \
+  --lambda_l1            "${FB_LAMBDA_L1:-0.28362249427122}" \
+  --hierarchy_M          "${FB_HIERARCHY_M:-31.7543967020142}" \
+  --prior_mass           "${FB_PRIOR_MASS:-1.9099459067836553}" \
+  --rss_z_rescale        "${FB_RSS_Z:-null}" \
   --save_prior_weights "$JO/prior_head.pt"
 
 section "verifying output"

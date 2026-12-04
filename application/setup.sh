@@ -110,7 +110,7 @@ pin_repo "$APP_ROOT/beatrice_upstream" \
 if [ -d "${FB_DIR:-$APP_ROOT/functional-beatrice}" ]; then
   pin_repo "${FB_DIR:-$APP_ROOT/functional-beatrice}" \
            https://github.com/lucassiu14/functional-beatrice.git \
-           "${FB_COMMIT:-f3bd29ac7e7944ba0b12a8bb2433a20327c1f791}"
+           "${FB_COMMIT:-d03b7642b44c99eee1f3f2d0eb5e7b217cfb814e}"
 fi
 echo "  Funmap and polyfun checked out (upstream, unmodified)"
 

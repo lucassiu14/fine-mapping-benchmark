@@ -10,7 +10,7 @@ never implies that `beatrice` or `fb_memomean` is a method being recommended.
 Panel y-axes are shared wherever panels are compared, including where that
 leaves the ablation panels nearly empty -- that emptiness is the result.
 """
-import argparse, os
+import argparse, json, os
 import numpy as np, pandas as pd
 import matplotlib
 matplotlib.use("Agg")
@@ -24,6 +24,24 @@ ap.add_argument("--out", default="figures")
 a = ap.parse_args()
 E, OUT = os.path.expanduser(a.export), os.path.expanduser(a.out)
 os.makedirs(OUT, exist_ok=True)
+
+# The cap lines in panel (c) come from the fit's own fb_config.json, carried
+# into the bundle by 11_export_results.py. They are NOT hardcoded: the s400
+# configuration deployed on 2026-12-04 moved n_caus 10 -> 9 and
+# sparse_concrete 51 -> 20, and a figure that keeps drawing 10 and 51 would
+# claim the posterior sits inside a cap the model was never given.
+_CFG_PATH = os.path.join(E, "fb_config.json")
+if os.path.exists(_CFG_PATH):
+    with open(_CFG_PATH) as _f:
+        _FBCFG = json.load(_f)
+    _CAP_SRC = "read from fb_config.json"
+else:
+    _FBCFG = {"n_caus": 9, "sparse_concrete": 20}
+    _CAP_SRC = "ASSUMED (s400); no fb_config.json in the bundle"
+_NC, _SC = _FBCFG["n_caus"], _FBCFG["sparse_concrete"]
+CAP_LINES = [(_NC, f"L / max-causal / n_caus = {_NC:g}"),
+             (_SC, f"sparse_concrete = {_SC:g}")]
+print(f"cap lines: n_caus={_NC:g}, sparse_concrete={_SC:g}  ({_CAP_SRC})")
 
 # Okabe-Ito. Methods get hues in a fixed order; ablations get greys.
 METHODS   = ["fb_xregion", "funmap", "polyfun_combined", "polyfun_sniff"]
@@ -200,8 +218,7 @@ for j, m in enumerate(ORDER):
     ax.scatter(g, y[j] + rng.uniform(-0.17, 0.17, len(g)), s=2.5,
                c=COLOUR[m], alpha=0.45, lw=0, zorder=2)
     ax.scatter(np.median(g), y[j], s=26, marker="|", c=INK, lw=1.1, zorder=3)
-for xv, lab in [(10, "L / max-causal / n_caus = 10"),
-                (51, "sparse_concrete = 51")]:
+for xv, lab in CAP_LINES:
     ax.axvline(xv, color=MUTED, lw=0.6, ls=(0, (3, 2)), zorder=1)
     ax.text(xv, len(ORDER) - 0.45, f"{lab} ", fontsize=5.8, color=MUTED,
             rotation=90, ha="center", va="top")

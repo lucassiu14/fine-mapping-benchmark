@@ -25,9 +25,13 @@
 # order things. p is read from each locus_ld.npy's shape via mmap, so it is
 # the real post-prep variant count, not a width proxy.
 #
-# The run uses the REAL configuration (--n_caus 10 --max_iter 2000
-# --prior_head lassonet) so what is measured is what 03 will do. Output goes
-# to joint_out_timing/, never joint_out/, so this cannot be mistaken for or
+# The run uses the REAL configuration so what is measured is what 03 will do.
+# The flag block below MIRRORS 03_fb_xregion.pbs, which is the source of truth;
+# if you change a hyperparameter there, change it here too. It matters for cost
+# and not only for fidelity: sparse_concrete sets the size of every sampled
+# configuration, and it moved 51 -> 20 with the s400 deployment, so a timing
+# run on the old defaults would overstate the cost. Output goes to
+# joint_out_timing/, never joint_out/, so this cannot be mistaken for or
 # contaminate a real fit.
 #
 # NOTE this is a timing measurement, not a scientific one. fb_xregion shares
@@ -90,7 +94,17 @@ T0=$SECONDS
 python "${FB_DIR}/beatrice_joint.py" \
   --manifest manifest_timing.tsv \
   --N "${N_LIKELIHOOD:-337000}" \
-  --n_caus 10 --max_iter 2000 --prior_head lassonet \
+  --max_iter 2000 --prior_head lassonet \
+  --n_caus               "${FB_N_CAUS:-9}" \
+  --sigma_sq             "${FB_SIGMA_SQ:-0.07612524744363866}" \
+  --sparse_concrete      "${FB_SPARSE_CONCRETE:-20}" \
+  --gamma                "${FB_GAMMA:-0.06249756436559903}" \
+  --gamma_key            "${FB_GAMMA_KEY:-0.09185713974666732}" \
+  --prior_regularisation "${FB_PRIOR_REG:-0.8038180994579655}" \
+  --lambda_l1            "${FB_LAMBDA_L1:-0.28362249427122}" \
+  --hierarchy_M          "${FB_HIERARCHY_M:-31.7543967020142}" \
+  --prior_mass           "${FB_PRIOR_MASS:-1.9099459067836553}" \
+  --rss_z_rescale        "${FB_RSS_Z:-null}" \
   --save_prior_weights joint_out_timing/prior_head.pt
 ELAPSED=$(( SECONDS - T0 ))
 log "sample run took ${ELAPSED}s"

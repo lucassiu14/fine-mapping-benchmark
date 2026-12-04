@@ -16,12 +16,20 @@
 # head, so this is the "does functional information help" reference point.
 #
 # Run on ITS OWN defaults, not ours. Upstream ships sigma_sq 0.05,
-# sparse_concrete 50, n_caus 20; our fork's are 0.0899, 51 and 10 (Optuna
-# trial 401), and 03_fb_xregion passes --n_caus 10 explicitly. Nothing is
-# passed here beyond the data and N, so the published configuration applies.
-# Consequence for interpretation: an fb_xregion vs beatrice contrast moves
-# the annotations, the memo normalisation AND three hyperparameters at once.
-# joint_out.memomean isolates the memo normalisation on its own.
+# sparse_concrete 50, n_caus 20. Ours are the s400 configuration that
+# 03_fb_xregion.pbs passes explicitly: sigma_sq 0.0761, sparse_concrete 20,
+# n_caus 9, plus prior_mass 1.910 and the tuned gammas, which upstream has no
+# equivalent of at all. (Before 2026-12-04 our side ran on beatrice_joint.py's
+# stale CLI defaults -- 0.0899, 51, 10, prior_mass 0.0 -- so an fb_xregion vs
+# beatrice contrast from an older run moved a DIFFERENT set of
+# hyperparameters.) Nothing is passed here beyond the data and N, so upstream's
+# published configuration applies.
+# Consequence for interpretation: an fb_xregion vs beatrice contrast moves the
+# annotations, the memo normalisation AND the whole hyperparameter vector at
+# once. joint_out.memomean isolates the memo normalisation on its own.
+# This job is NOT re-run as part of the 2026-12-04 FB re-run: it is the
+# upstream baseline, its configuration did not change, and re-running it would
+# only consume the comparison it anchors.
 #
 # This is a 265-way ARRAY, not one long job: upstream has no shared prior
 # head, so each locus is independent. That is itself a difference from

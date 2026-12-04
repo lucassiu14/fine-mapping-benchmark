@@ -99,11 +99,13 @@ if rows:
     df = pd.concat(rows, ignore_index=True)
 
     # fb_xregion QC. sum(PIP) is the posterior mean number of causal variants,
-    # so a value above the model's own prior cap (n_caus, default 10) is
-    # self-contradictory and the region's PIPs are not a posterior.
+    # so a value above the model's own prior cap (n_caus) is self-contradictory
+    # and the region's PIPs are not a posterior.
     #
     # It happens when the variational posterior saturates its sparsity cap
-    # (sparse_concrete, default 51). mean_memo is then the log-BF of a
+    # (sparse_concrete). The numbers in the diagnosis below are from the
+    # 2026-10 runs, which used the CLI defaults n_caus=10, sparse_concrete=51;
+    # the deployed s400 configuration is 9 and 20. mean_memo is then the log-BF of a
     # ~51-variant configuration, so every configuration the credible-set sweep
     # proposes lands more than 745 nats below it, is stored as exactly 0.0 by
     # abf(), and cannot shift the normaliser. The sweep runs and is inert, and
@@ -116,7 +118,24 @@ if rows:
     # n ~ 3e5 and not at the n ~ 1e3-1e4 the default was tuned on.
     #
     # Flagged, never dropped: which regions to exclude is the analyst's call.
-    N_CAUS = 10
+    #
+    # The cap is READ FROM THE RUN, not hardcoded: 03_fb_xregion.pbs writes
+    # fb_config.json with the values it invoked beatrice_joint.py with. The cap
+    # moved 10 -> 9 and 51 -> 20 when the s400 configuration was deployed on
+    # 2026-12-04, so a hardcoded threshold would silently test the wrong model.
+    _CFG = os.path.join(ROOT, "joint_out", "fb_config.json")
+    if os.path.exists(_CFG):
+        with open(_CFG) as _f:
+            _cfg = json.load(_f)
+        N_CAUS = float(_cfg["n_caus"])
+        print(f"QC cap   : n_caus={N_CAUS:g} read from {os.path.relpath(_CFG, ROOT)}"
+              f" (sparse_concrete={_cfg.get('sparse_concrete', '?')},"
+              f" prior_mass={_cfg.get('prior_mass', '?')})")
+    else:
+        N_CAUS = 9.0
+        print(f"QC cap   : no fb_config.json under joint_out/ -- falling back to "
+              f"n_caus={N_CAUS:g} (the s400 value). If this run predates "
+              f"2026-12-04 its real cap was 10 and the flag is one too tight.")
     sumpip = df.groupby(["method", "region_id"]).pip.transform("sum")
     df["valid"] = ~((df.method == "fb_xregion") & (sumpip > N_CAUS))
 

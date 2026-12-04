@@ -24,6 +24,7 @@ keeps every method's row for those variants, and every row of those blocks so
 the ranks below are exact rather than ranks within a thinned table.
 """
 import os
+import shutil
 import numpy as np, pandas as pd
 import pyarrow as pa, pyarrow.parquet as pq, pyarrow.compute as pc
 
@@ -119,6 +120,18 @@ for f in ["region_method_summary.csv", "annotation_weights.csv", "ld_conditionin
     src = os.path.join(RES, f)
     if os.path.exists(src):
         pd.read_csv(src).to_csv(os.path.join(OUT, f), index=False)
+
+# Carry the fit's own configuration into the bundle. 12_figures.py draws the
+# sum(PIP) panel's cap lines from it, so the figure cannot disagree with the
+# run: the caps moved (n_caus 10 -> 9, sparse_concrete 51 -> 20) when the s400
+# configuration was deployed on 2026-12-04.
+_cfg_src = os.path.join(R, "joint_out", "fb_config.json")
+if os.path.exists(_cfg_src):
+    shutil.copyfile(_cfg_src, os.path.join(OUT, "fb_config.json"))
+    print("fb_config.json: copied from joint_out/")
+else:
+    print("fb_config.json: ABSENT under joint_out/ -- the figure will fall back "
+          "to the s400 caps and label them as assumed")
 
 print(f"\nexport written to {OUT}")
 for f in sorted(os.listdir(OUT)):

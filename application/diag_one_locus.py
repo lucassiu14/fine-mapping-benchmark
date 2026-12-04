@@ -29,6 +29,26 @@ import numpy as np
 import pandas as pd
 import torch
 
+def _deployed(key, fallback):
+    """Read a hyperparameter from the fit's own joint_out/fb_config.json.
+
+    These diagnostics reproduce beatrice_joint.py's ABF quadratic form, whose
+    weight is n * sigma_sq, so running them at a sigma_sq the fit did not use
+    describes a different model. 03_fb_xregion.pbs writes fb_config.json with
+    the values it invoked; the fallback is the s400 value deployed 2026-12-04.
+    beatrice_joint.py's own CLI default is still the pre-retune 0.0899 and is
+    deliberately NOT used here.
+    """
+    import json as _json
+    for _root in (os.environ.get("APP_ROOT"), os.path.dirname(os.path.abspath(__file__)), "."):
+        if not _root:
+            continue
+        _p = os.path.join(_root, "joint_out", "fb_config.json")
+        if os.path.exists(_p):
+            with open(_p) as _f:
+                return _json.load(_f)[key]
+    return fallback
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--root", default=os.environ.get("APP_ROOT", "."))
 ap.add_argument("--joint-out", default=None,
@@ -39,7 +59,11 @@ ap.add_argument("--n-sub", type=float,
                 help="GWAS N. Follows $N_LIKELIHOOD, which env.sh sets to "
                      "373220; the hardcoded 337000 here was the .pbs fallback, "
                      "not what the run used.")
-ap.add_argument("--sigma-sq", type=float, default=0.0899)  # beatrice_joint.py default
+ap.add_argument("--sigma-sq", type=float,
+                default=_deployed("sigma_sq", 0.07612524744363866),
+                help="Follows the fit's joint_out/fb_config.json when "
+                     "present, else the deployed s400 value 0.0761. NOT "
+                     "beatrice_joint.py's stale CLI default 0.0899.")
 a = ap.parse_args()
 
 rd = os.path.join(a.root, "regions", a.region)
