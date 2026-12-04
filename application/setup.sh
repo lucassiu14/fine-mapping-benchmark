@@ -434,8 +434,12 @@ echo "  wrote $APP_ROOT/env.sh"
 
 say "next"
 cat <<'NEXT'
-  1. Put functional-beatrice at $FB_DIR (pinned at f3bd29ac7e79):
+  1. Put functional-beatrice at $FB_DIR, pinned at d03b7642b44c (the RSS
+     z-scale fix and the prior_mass anchor; 03 refuses an older checkout):
        git clone https://github.com/lucassiu14/functional-beatrice.git "$FB_DIR"
+     An EXISTING checkout is never moved silently - pin_repo bails and prints
+     the fetch/checkout to run, so a pin change is always a deliberate act:
+       git -C "$FB_DIR" fetch && git -C "$FB_DIR" checkout d03b7642b44c99eee1f3f2d0eb5e7b217cfb814e
   2. source "$APP_ROOT/env.sh"
   3. bash submit_all.sh
 NEXT
