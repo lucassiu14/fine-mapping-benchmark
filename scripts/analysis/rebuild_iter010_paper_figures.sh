@@ -71,24 +71,29 @@ done
 [[ "$fail" -eq 0 ]] || { echo; echo "Inputs missing; nothing rebuilt." >&2; exit 1; }
 
 mkdir -p "$OUT"
-cd "$DRAFTS"
+# Run from the REPO root, not from $DRAFTS. The repo is an renv project, and
+# only its library holds a working ggplot2 (4.0.2); the user library's copy
+# segfaults in dyn.load while loading a compiled dependency, which kills the
+# Rscript outright rather than erroring. Every path passed below is absolute,
+# so the working directory only decides which R library is used.
+cd "$REPO"
 echo
 echo "=== fig_calibration, fig_fdr (P9 = Iteration 010) ==="
-Rscript fig_cal_fdr.R "$OUT" "$P4" "$P8" "$P9"
+Rscript "$DRAFTS/fig_cal_fdr.R" "$OUT" "$P4" "$P8" "$P9"
 
 echo
 echo "=== fig_mass_pair ==="
-Rscript fig_mass_pair.R "$OUT/fig_mass_pair.pdf" "$M4" \
+Rscript "$DRAFTS/fig_mass_pair.R" "$OUT/fig_mass_pair.pdf" "$M4" \
     "$M8#polyfun_ldsc,polyfun_oracle,sbayesrc" "$M10#fb_xregion"
 
 echo
 echo "=== fig_coverage, fig_power, fig_cs_native_coverage, fig_cs_native_power ==="
-Rscript fig_cs_sets.R "$OUT" "$L3" "$N4" \
+Rscript "$DRAFTS/fig_cs_sets.R" "$OUT" "$L3" "$N4" \
     "$N8#polyfun_ldsc,polyfun_oracle,sbayesrc" "$N10#fb_xregion"
 
 echo
 echo "=== fig_example_region ($JOB sc $SC rg $RG) ==="
-Rscript fig_example_region.R "$OUT/fig_example_region.pdf" "$EX" "$JOB" "$SC" "$RG"
+Rscript "$DRAFTS/fig_example_region.R" "$OUT/fig_example_region.pdf" "$EX" "$JOB" "$SC" "$RG"
 
 echo
 echo "Wrote to $OUT:"
