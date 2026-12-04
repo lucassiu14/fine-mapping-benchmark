@@ -426,8 +426,11 @@ export POLYFUN_RLIB="$RLIB"
   esac
 export R_HOME="\${R_HOME:-\$(R RHOME 2>/dev/null)}"
 export RPY2_CFFI_MODE=ABI
-# functional-beatrice pinned at f3bd29ac7e7 (the commit the results used).
-# 03_fb_xregion.pbs additionally greps for the three fixes it depends on.
+# functional-beatrice pinned at d03b7642b44c (the commit the results used):
+# the RSS z-scale fix and the prior_mass anchor, on top of the memo fix, the
+# adaptive LD eigenvalue floor, the learned prior reaching the sweep, and .npy
+# LD support. lib.sh's require_fb_fixes greps for all six and refuses an older
+# checkout, so a stale FB_DIR fails in second one rather than after 25 hours.
 export FB_DIR="\${FB_DIR:-$APP_ROOT/functional-beatrice}"
 ENVEOF
 echo "  wrote $APP_ROOT/env.sh"
